@@ -6339,6 +6339,9 @@ function CompletionWorkspace({
                 ['marks', SearchCheck, 'Fix your IA', isFreeReview ? 'Locked' : 'Section by section'],
                 ['anncopy', Eye, 'Annotated copy', isFreeReview ? 'Locked' : 'Comments beside your report'],
                 ['progress', ListChecks, 'Progress', isFreeReview ? 'Locked' : 'Fixes you have ticked'],
+                ...(reviewSpace !== 'teacher' && !isFreeReview && canOpenAnnotatedIa
+                  ? ([['annotated', Eye, 'Annotated file', 'Marked copy and notes']] as const)
+                  : []),
               ] as const).map(([id, Icon, label, hint]) => (
                 <button
                   key={id}
@@ -6454,7 +6457,7 @@ function CompletionWorkspace({
                   <TeacherWorkspace mm={mm} submissionId={submission?.id ?? ''} isFreePreview={isFreeReview} openAnnotated={() => setActiveTab('anncopy')} />
                 )}
                 {moderated && activeTab === 'marks' && (
-                  <ModeratedFixTab findings={reviewData.findings as never} criteria={reviewData.criteria as never} submissionId={submission?.id ?? ''} ticks={ticks} setTick={setTick} />
+                  <ModeratedFixTab findings={reviewData.findings as never} criteria={reviewData.criteria as never} submissionId={submission?.id ?? ''} ticks={ticks} setTick={setTick} map={mm.map} />
                 )}
                 {moderated && activeTab === 'progress' && (
                   <ModeratedProgressTab findings={reviewData.findings as never} criteria={reviewData.criteria as never} ticks={ticks} />
@@ -6470,9 +6473,9 @@ function CompletionWorkspace({
                   ? <section className="ws"><p className="w-note">The annotated copy needs the full review.</p></section>
                   : <AnnotatedCopy mm={mm} teacher={reviewSpace === 'teacher'} canToggle={reviewSpace === 'teacher'} />)}
 
-                {reviewSpace === 'teacher' && activeTab === 'annotated' && (
+                {activeTab === 'annotated' && (reviewSpace === 'teacher' || (!isFreeReview && canOpenAnnotatedIa)) && (
                   <>
-                  {hasFullReviewAccess && submission?.id && (
+                  {reviewSpace === 'teacher' && hasFullReviewAccess && submission?.id && (
                     <div className="teacher-actions">
                       <button
                         className="report-action-button"
@@ -6512,7 +6515,7 @@ function CompletionWorkspace({
                     paymentsEnabled={paymentsEnabled}
                     onUpgrade={onUpgrade}
                   />
-                  {!isFreeReview && submission?.id && (
+                  {reviewSpace === 'teacher' && !isFreeReview && submission?.id && (
                     <TeacherCopyPanel submissionId={submission.id} />
                   )}
                   </>

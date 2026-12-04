@@ -41,3 +41,17 @@ export function MarkGate({ mm, teacher }: { mm: MM; teacher?: boolean }) {
     </section>
   );
 }
+
+/** The student's cut list. Shows only a list that already exists, so it never starts a new marking call. */
+export function StudentCutList({ map }: { map: MarkMap | null }) {
+  if (!map || map.word_count.over_by <= 0 || !map.trim || map.trim.items.length === 0) return null;
+  const t = map.trim;
+  return (
+    <div className="w-card w-tcard" style={{ marginTop: 18 }}>
+      <h2>Cut list</h2>
+      <p className="w-cost" style={{ margin: '0 0 10px' }}>Your report has <b>{map.word_count.counted.toLocaleString()}</b> counted words and the limit is {map.word_count.limit.toLocaleString()}, so it is <b style={{ color: 'var(--w-red)' }}>{map.word_count.over_by} over</b>. These are the passages to cut or shorten first, in order. Tables, graphs, references and appendices are not counted.</p>
+      {t.items.map((it, k) => <div className="w-row" key={it.block_index}><span className="w-mono">{k + 1}</span><span>{it.preview}<br /><span className="w-cost">{it.section ?? 'Report'} · {it.action} · {it.why}</span></span><b>{it.words_saved}</b></div>)}
+      <p className="w-cost" style={{ margin: '8px 0 0' }}>{t.enough ? `Doing all of these saves ${t.total_saved} words, enough to get under the limit.` : `Doing all of these saves ${t.total_saved} of the ${t.over_by} words you need to cut.`} Text that is the only evidence for a strand is shortened, never removed. The number on the right is the words saved.</p>
+    </div>
+  );
+}
