@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SEHS_WORKSHOP_SECTIONS } from '../lib/workshopGuide';
 import { sectionFor, type WorkshopFinding } from '../lib/sectionMap';
-import type { MarkMap, ReportBlock } from '../lib/markMap';
-import { StudentCutList } from './WorkspaceParts';
+import type { ReportBlock } from '../lib/markMap';
 import './workspace.css';
 
 /**
@@ -57,8 +56,8 @@ function Hero({ criteria }: { criteria: ModCriterion[] }) {
   );
 }
 
-export function ModeratedFixTab({ findings, criteria, submissionId, ticks, setTick, map }: {
-  findings: ModFinding[]; criteria: ModCriterion[]; submissionId: string; map?: MarkMap | null;
+export function ModeratedFixTab({ findings, criteria, submissionId, ticks, setTick }: {
+  findings: ModFinding[]; criteria: ModCriterion[]; submissionId: string;
   ticks: Record<string, boolean>; setTick: (k: string, v: boolean) => void;
 }) {
   const sections = useMemo(() => buildSections(findings, criteria), [findings, criteria]);
@@ -123,7 +122,6 @@ export function ModeratedFixTab({ findings, criteria, submissionId, ticks, setTi
           </div>
         </article>
       </div>
-      <StudentCutList map={map ?? null} />
     </section>
   );
 }

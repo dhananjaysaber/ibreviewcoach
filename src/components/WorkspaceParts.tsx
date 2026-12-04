@@ -43,15 +43,22 @@ export function MarkGate({ mm, teacher }: { mm: MM; teacher?: boolean }) {
 }
 
 /** The student's cut list. Shows only a list that already exists, so it never starts a new marking call. */
-export function StudentCutList({ map }: { map: MarkMap | null }) {
-  if (!map || map.word_count.over_by <= 0 || !map.trim || map.trim.items.length === 0) return null;
-  const t = map.trim;
+function StudentCutList({ map, t }: { map: MarkMap; t: NonNullable<MarkMap['trim']> }) {
   return (
-    <div className="w-card w-tcard" style={{ marginTop: 18 }}>
+    <div className="w-card w-tcard">
       <h2>Cut list</h2>
       <p className="w-cost" style={{ margin: '0 0 10px' }}>Your report has <b>{map.word_count.counted.toLocaleString()}</b> counted words and the limit is {map.word_count.limit.toLocaleString()}, so it is <b style={{ color: 'var(--w-red)' }}>{map.word_count.over_by} over</b>. These are the passages to cut or shorten first, in order. Tables, graphs, references and appendices are not counted.</p>
       {t.items.map((it, k) => <div className="w-row" key={it.block_index}><span className="w-mono">{k + 1}</span><span>{it.preview}<br /><span className="w-cost">{it.section ?? 'Report'} · {it.action} · {it.why}</span></span><b>{it.words_saved}</b></div>)}
       <p className="w-cost" style={{ margin: '8px 0 0' }}>{t.enough ? `Doing all of these saves ${t.total_saved} words, enough to get under the limit.` : `Doing all of these saves ${t.total_saved} of the ${t.over_by} words you need to cut.`} Text that is the only evidence for a strand is shortened, never removed. The number on the right is the words saved.</p>
     </div>
   );
+}
+
+/** The student's "Word count fix" tab. It shows a cut list the teacher has already prepared and never starts a new marking call. */
+export function WordCountFixTab({ mm }: { mm: MM }) {
+  const map = mm.map;
+  if (!map) return <section className="ws"><p className="w-note">{mm.checked ? 'There is no saved marking for this report yet.' : 'Loading…'}</p></section>;
+  if (map.word_count.over_by <= 0) return <section className="ws"><p className="w-note">Your report is within the word limit ({map.word_count.counted.toLocaleString()} of {map.word_count.limit.toLocaleString()} counted words). There is nothing to cut.</p></section>;
+  if (!map.trim || map.trim.items.length === 0) return <section className="ws"><p className="w-note">Your report is {map.word_count.over_by} words over the limit. The cut list has not been prepared for this report yet.</p></section>;
+  return <section className="ws" aria-label="Word count fix"><StudentCutList map={map} t={map.trim} /></section>;
 }

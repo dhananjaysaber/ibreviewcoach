@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SECTIONS, levelClass, sectionView } from '../lib/markMap';
-import { MarkGate, StudentCutList, WsHero, type MM } from './WorkspaceParts';
+import { MarkGate, WsHero, type MM } from './WorkspaceParts';
 import './workspace.css';
 
 const keyFor = (id: string) => `ws-ticks-${id}`;
@@ -74,7 +74,6 @@ export function StudentWorkspace({ mm, submissionId, isFreePreview, ticks, setTi
           </div>
         </article>
       </div>
-      <StudentCutList map={map} />
     </section>
   );
 }
