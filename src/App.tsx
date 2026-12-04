@@ -75,6 +75,7 @@ import {
 
 import { supabase } from './lib/supabase';
 import { StudentWorkspace, ProgressView, useTicks } from './components/StudentWorkspace';
+import { WordCountFixTab } from './components/WorkspaceParts';
 import { ModeratedFixTab, ModeratedProgressTab, ModeratedAnnotatedTab } from './components/ModeratedStudentReport';
 import { TeacherWorkspace } from './components/TeacherWorkspace';
 import { AnnotatedCopy } from './components/AnnotatedCopy';
@@ -5658,7 +5659,7 @@ function ProcessingWorkspace({
   );
 }
 
-type ReviewTab = 'detailed' | 'workshop' | 'comparison' | 'annotated' | 'plan' | 'markmap' | 'marks' | 'anncopy' | 'progress';
+type ReviewTab = 'detailed' | 'workshop' | 'comparison' | 'annotated' | 'plan' | 'markmap' | 'marks' | 'anncopy' | 'progress' | 'wordfix';
 
 type ReviewLoadState = 'loading' | 'ready' | 'error';
 
@@ -6339,8 +6340,8 @@ function CompletionWorkspace({
                 ['marks', SearchCheck, 'Fix your IA', isFreeReview ? 'Locked' : 'Section by section'],
                 ['anncopy', Eye, 'Annotated copy', isFreeReview ? 'Locked' : 'Comments beside your report'],
                 ['progress', ListChecks, 'Progress', isFreeReview ? 'Locked' : 'Fixes you have ticked'],
-                ...(reviewSpace !== 'teacher' && !isFreeReview && canOpenAnnotatedIa
-                  ? ([['annotated', Eye, 'Annotated file', 'Marked copy and notes']] as const)
+                ...(reviewSpace !== 'teacher' && !isFreeReview
+                  ? ([['wordfix', ListChecks, 'Word count fix', 'Cut list']] as const)
                   : []),
               ] as const).map(([id, Icon, label, hint]) => (
                 <button
@@ -6457,7 +6458,7 @@ function CompletionWorkspace({
                   <TeacherWorkspace mm={mm} submissionId={submission?.id ?? ''} isFreePreview={isFreeReview} openAnnotated={() => setActiveTab('anncopy')} />
                 )}
                 {moderated && activeTab === 'marks' && (
-                  <ModeratedFixTab findings={reviewData.findings as never} criteria={reviewData.criteria as never} submissionId={submission?.id ?? ''} ticks={ticks} setTick={setTick} map={mm.map} />
+                  <ModeratedFixTab findings={reviewData.findings as never} criteria={reviewData.criteria as never} submissionId={submission?.id ?? ''} ticks={ticks} setTick={setTick} />
                 )}
                 {moderated && activeTab === 'progress' && (
                   <ModeratedProgressTab findings={reviewData.findings as never} criteria={reviewData.criteria as never} ticks={ticks} />
@@ -6468,14 +6469,15 @@ function CompletionWorkspace({
                 {!moderated && activeTab === 'marks' && (
                   <StudentWorkspace mm={mm} submissionId={submission?.id ?? ''} isFreePreview={isFreeReview} ticks={ticks} setTick={setTick} />
                 )}
+                {reviewSpace !== 'teacher' && !isFreeReview && activeTab === 'wordfix' && <WordCountFixTab mm={mm} />}
                 {!moderated && activeTab === 'progress' && <ProgressView mm={mm} ticks={ticks} />}
                 {!moderated && activeTab === 'anncopy' && (isFreeReview
                   ? <section className="ws"><p className="w-note">The annotated copy needs the full review.</p></section>
                   : <AnnotatedCopy mm={mm} teacher={reviewSpace === 'teacher'} canToggle={reviewSpace === 'teacher'} />)}
 
-                {activeTab === 'annotated' && (reviewSpace === 'teacher' || (!isFreeReview && canOpenAnnotatedIa)) && (
+                {reviewSpace === 'teacher' && activeTab === 'annotated' && (
                   <>
-                  {reviewSpace === 'teacher' && hasFullReviewAccess && submission?.id && (
+                  {hasFullReviewAccess && submission?.id && (
                     <div className="teacher-actions">
                       <button
                         className="report-action-button"
@@ -6515,7 +6517,7 @@ function CompletionWorkspace({
                     paymentsEnabled={paymentsEnabled}
                     onUpgrade={onUpgrade}
                   />
-                  {reviewSpace === 'teacher' && !isFreeReview && submission?.id && (
+                  {!isFreeReview && submission?.id && (
                     <TeacherCopyPanel submissionId={submission.id} />
                   )}
                   </>
