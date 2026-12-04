@@ -74,6 +74,14 @@ export function StudentWorkspace({ mm, submissionId, isFreePreview, ticks, setTi
           </div>
         </article>
       </div>
+      {map.word_count.over_by > 0 && (
+        <div className="w-card w-tcard" style={{ marginTop: 18 }}>
+          <h2>Cut list</h2>
+          <p className="w-cost" style={{ margin: '0 0 10px' }}>Your report has <b>{map.word_count.counted.toLocaleString()}</b> counted words and the limit is {map.word_count.limit.toLocaleString()}, so it is <b style={{ color: 'var(--w-red)' }}>{map.word_count.over_by} over</b>. These are the passages to cut or shorten first, in order. Tables, graphs, references and appendices are not counted.</p>
+          {map.trim ? <>{map.trim.items.map((t, k) => <div className="w-row" key={t.block_index}><span className="w-mono">{k + 1}</span><span>{t.preview}<br /><span className="w-cost">{t.section ?? 'Report'} · {t.action} · {t.why}</span></span><b>{t.words_saved}</b></div>)}
+            <p className="w-cost" style={{ margin: '8px 0 0' }}>{map.trim.enough ? `Doing all of these saves ${map.trim.total_saved} words, enough to get under the limit.` : `Doing all of these saves ${map.trim.total_saved} of the ${map.trim.over_by} words you need to cut.`} Text that is the only evidence for a strand is shortened, never removed. The number on the right is the words saved.</p></>
+            : <button className="w-btn cobalt" type="button" disabled={!!mm.busy} onClick={() => void mm.run('trim')}>{mm.busy === 'trim' ? 'Preparing…' : 'Prepare my cut list'}</button>}
+        </div>)}
     </section>
   );
 }
