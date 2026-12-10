@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, FileText, Mail, ShieldCheck } from 'lucide-react';
+import { Check, ChevronRight, FileText, Mail, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 export type ModerationAvailability = {
@@ -111,7 +111,7 @@ export function WaitingForModerator({
   );
 }
 
-type PendingRow = {
+export type PendingRow = {
   submission_id: string;
   original_filename: string | null;
   subject: string | null;
@@ -143,22 +143,6 @@ export function usePendingModeratorReviews(): PendingRow[] {
     return () => { alive = false; };
   }, []);
   return rows;
-}
-
-/** Small card for My Account: reports that are with the moderator. */
-export function PendingModeratorReviews() {
-  const rows = usePendingModeratorReviews();
-  if (rows.length === 0) return null;
-  return (
-    <div style={box} role="status">
-      <strong>With your moderator</strong>
-      {rows.map((r) => (
-        <div key={r.submission_id}>
-          {r.original_filename ?? 'Your IA'} — ready by {formatReadyBy(r.due_at)}
-        </div>
-      ))}
-    </div>
-  );
 }
 
 function formatUploadedOn(value: string | null | undefined): string | null {
@@ -245,5 +229,32 @@ export function ModeratedBadge() {
       <strong>{MODERATED_LABEL}</strong>
       <div>The marks and comments below were reviewed and approved before release.</div>
     </div>
+  );
+}
+
+/** Compact "with our moderator" row for the dashboard's Recent activity. Opens My IA Reports. */
+export function ModeratorPendingRow({ row, onOpen }: { row: PendingRow; onOpen: () => void }) {
+  const uploaded = formatUploadedOn(row.uploaded_at);
+  return (
+    <button type="button" className="student-dashboard-pending-row" onClick={onOpen}>
+      <span className="student-dashboard-report-icon"><FileText aria-hidden="true" /></span>
+      <span className="student-dashboard-pending-copy">
+        <em><ShieldCheck aria-hidden="true" /> With our moderator</em>
+        <strong>{row.original_filename ?? 'Your IA'}</strong>
+        <span>{uploaded ? `Uploaded ${uploaded} · ` : ''}Sent to our IB moderator</span>
+        <span className="student-dashboard-pending-steps">
+          <span className="is-done"><Check aria-hidden="true" /> Uploaded</span>
+          <i aria-hidden="true" />
+          <span className="is-current">Being marked</span>
+          <i aria-hidden="true" />
+          <span>Report ready (we email you)</span>
+        </span>
+      </span>
+      <span className="student-dashboard-pending-ready">
+        <small>Ready by</small>
+        <strong>{formatReadyBy(row.due_at)}</strong>
+      </span>
+      <span className="student-dashboard-pending-details">View details <ChevronRight aria-hidden="true" /></span>
+    </button>
   );
 }

@@ -22,7 +22,7 @@ import {
 } from 'react';
 
 import type { Session } from '@supabase/supabase-js';
-import { PendingModeratorReviews } from './ModeratorReview';
+import { ModeratorPendingRow, usePendingModeratorReviews, type PendingRow } from './ModeratorReview';
 
 import { supabase } from '../lib/supabase';
 import { AccountCommercePanel } from './AccountCommercePanel';
@@ -572,6 +572,8 @@ function OverviewTab({
     submissionId: string
   ) => Promise<void>;
 }) {
+  const pendingRows = usePendingModeratorReviews();
+
   return (
     <div className="student-dashboard-overview">
       <section
@@ -716,8 +718,6 @@ function OverviewTab({
         />
       </section>
 
-      <PendingModeratorReviews />
-
       <section className="student-dashboard-overview-grid">
         <div className="student-dashboard-panel student-dashboard-recent-panel">
           <header className="student-dashboard-panel-heading">
@@ -729,8 +729,9 @@ function OverviewTab({
                 Latest IA reviews
               </h3>
               <p>
-                Continue from your most recent
-                completed work.
+                {pendingRows.length > 0
+                  ? 'Your latest reports and anything with our moderator.'
+                  : 'Continue from your most recent completed work.'}
               </p>
             </div>
 
@@ -763,6 +764,10 @@ function OverviewTab({
             }
             onStartReview={
               onStartReview
+            }
+            pendingRows={pendingRows}
+            onOpenReports={
+              onOpenReviews
             }
             compact
           />
@@ -873,6 +878,8 @@ function RecentReportsList({
   openingReportId,
   onOpenReport,
   onStartReview,
+  pendingRows = [],
+  onOpenReports,
   compact = false,
 }: {
   reports: RecentReportRow[];
@@ -882,6 +889,8 @@ function RecentReportsList({
     submissionId: string
   ) => Promise<void>;
   onStartReview: () => void;
+  pendingRows?: PendingRow[];
+  onOpenReports?: () => void;
   compact?: boolean;
 }) {
   const [mapTotals, setMapTotals] = useState<Record<string, string>>({});
@@ -909,6 +918,16 @@ function RecentReportsList({
         <span>
           Loading recent reviews…
         </span>
+      </div>
+    );
+  }
+
+  if (reports.length === 0 && pendingRows.length > 0 && onOpenReports) {
+    return (
+      <div className="student-dashboard-report-list student-dashboard-report-list-compact">
+        {pendingRows.slice(0, 3).map((row) => (
+          <ModeratorPendingRow key={row.submission_id} row={row} onOpen={onOpenReports} />
+        ))}
       </div>
     );
   }
@@ -952,6 +971,11 @@ function RecentReportsList({
           : 'student-dashboard-report-list'
       }
     >
+      {pendingRows.slice(0, 3).map((row) =>
+        onOpenReports ? (
+          <ModeratorPendingRow key={row.submission_id} row={row} onOpen={onOpenReports} />
+        ) : null
+      )}
       {reports.map((report) => {
         const markSummary =
           deriveMarkSummary(
