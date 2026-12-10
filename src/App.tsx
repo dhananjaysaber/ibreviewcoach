@@ -1,4 +1,4 @@
-import { PolicyLinks } from './PolicyPages';
+import { PolicyLinks, CONTACT_EMAIL } from './PolicyPages';
 import { CheckoutRouter } from './components/CheckoutRouter';
 import {
   AlertCircle,
@@ -93,7 +93,9 @@ import {
   ModerationAvailabilityNotice,
   WaitingForModerator,
   ModeratedBadge,
+  ModeratorPendingCard,
   useIsModerated,
+  usePendingModeratorReviews,
 } from './components/ModeratorReview';
 import { AdminControlCentre } from './components/AdminControlCentre';
 import {
@@ -4482,6 +4484,7 @@ function ReportsDashboard({
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>(
     'loading'
   );
+  const pendingModeratorRows = usePendingModeratorReviews();
 
   const [reports, setReports] = useState<ReportHistoryRow[]>([]);
 
@@ -4767,6 +4770,8 @@ function ReportsDashboard({
         </button>
       </header>
 
+      <ModeratorPendingCard rows={pendingModeratorRows} />
+
       <section className="premium-report-overview">
         <div>
           <strong>{reports.length}</strong>
@@ -4868,7 +4873,7 @@ function ReportsDashboard({
           <h3>Reports are temporarily unavailable</h3>
           <p>{loadError}</p>
         </section>
-      ) : reports.length === 0 ? (
+      ) : reports.length === 0 && pendingModeratorRows.length > 0 ? null : reports.length === 0 ? (
         <section className="premium-report-empty">
           <span>
             <ClipboardList aria-hidden="true" />
@@ -5643,6 +5648,13 @@ function ProcessingWorkspace({
                 <RefreshCw aria-hidden="true" />
                 Continue review
               </button>
+
+              <p className="processing-support">
+                <b>Still not working?</b> Your payment and review credit are safe and held for
+                you. Please email{' '}
+                <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> with your file name and we
+                will sort it out.
+              </p>
             </div>
           </div>
         ) : (
