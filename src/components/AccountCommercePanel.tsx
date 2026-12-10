@@ -26,6 +26,7 @@ import {
 import type { Session } from '@supabase/supabase-js';
 
 import { supabase } from '../lib/supabase';
+import { formatReadyBy, usePendingModeratorReviews } from './ModeratorReview';
 
 type CreditSummary = {
   free_review_status: string;
@@ -229,14 +230,35 @@ export function AccountCommercePanel({
     [purchases]
   );
 
+  const pendingModeratorRows = usePendingModeratorReviews();
+
+  const withModerator = pendingModeratorRows.length > 0;
+
   const hasActiveReview =
-    creditSummary.reserved_review_count > 0;
+    creditSummary.reserved_review_count > 0 && !withModerator;
+
+  const heldCredits = Math.max(
+    withModerator ? creditSummary.reserved_review_count : 0,
+    0
+  );
 
   const hasFullCredits =
     creditSummary.total_paid_or_complimentary_credits > 0;
 
   const accessPresentation =
-    hasActiveReview
+    withModerator
+      ? {
+          tone: 'active',
+          eyebrow: 'With our moderator',
+          title: 'Your IA has been sent to our moderator',
+          description: `It will be ready by ${formatReadyBy(
+            pendingModeratorRows[0].due_at
+          )} and we will email you. You do not need to do anything.`,
+          actionLabel: 'View details',
+          actionIcon: <ShieldCheck aria-hidden="true" />,
+          action: onOpenReports,
+        }
+      : hasActiveReview
       ? {
           tone: 'active',
           eyebrow: 'Review in progress',
@@ -478,7 +500,9 @@ export function AccountCommercePanel({
         className={`member-access-card member-access-${accessPresentation.tone}`}
       >
         <span className="member-access-icon">
-          {hasActiveReview ? (
+          {withModerator ? (
+            <ShieldCheck aria-hidden="true" />
+          ) : hasActiveReview ? (
             <LoaderCircle
               className="account-commerce-spinner"
               aria-hidden="true"
@@ -521,7 +545,9 @@ export function AccountCommercePanel({
               {creditSummary.total_paid_or_complimentary_credits}
             </strong>
             <small>
-              {creditSummary.next_credit_expiry
+              {heldCredits > 0
+                ? `${heldCredits} held for your report with our moderator`
+                : creditSummary.next_credit_expiry
                 ? `Next expiry ${formatDate(
                     creditSummary.next_credit_expiry
                   )}`

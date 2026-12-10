@@ -1028,3 +1028,32 @@
     grid-template-columns: 1fr;
   }
 }
+/* Dashboard: compact "with the moderator" row inside Recent activity */
+.student-dashboard-pending-row {
+  width: 100%; min-width: 0; padding: 14px 18px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 13px; align-items: center;
+  border: 0; border-bottom: 1px solid #F2F4F7; color: inherit; background: linear-gradient(90deg, #FFFBEB, #ffffff 55%);
+  cursor: pointer; text-align: left; font: inherit; position: relative;
+}
+.student-dashboard-pending-row::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #D97706; }
+.student-dashboard-pending-row:hover { background: linear-gradient(90deg, #FEF3C7, #ffffff 60%); }
+.student-dashboard-pending-copy { min-width: 0; display: grid; gap: 4px; }
+.student-dashboard-pending-copy > em { display: inline-flex; align-items: center; gap: 4px; color: #B45309; font-size: 0.61rem; font-style: normal; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; }
+.student-dashboard-pending-copy > em svg { width: 11px; height: 11px; }
+.student-dashboard-pending-copy > strong { overflow: hidden; font-size: 0.79rem; text-overflow: ellipsis; white-space: nowrap; }
+.student-dashboard-pending-copy > span { color: #6b6785; font-size: 0.68rem; }
+.student-dashboard-pending-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; color: #98a2b3; font-size: 0.61rem; font-weight: 650; }
+.student-dashboard-pending-steps .is-done { color: #15803d; }
+.student-dashboard-pending-steps .is-current { color: #B45309; }
+.student-dashboard-pending-steps > span { display: inline-flex; align-items: center; gap: 3px; }
+.student-dashboard-pending-steps svg { width: 11px; height: 11px; }
+.student-dashboard-pending-steps i { width: 14px; height: 1px; background: #D0D5DD; }
+.student-dashboard-pending-ready { display: grid; gap: 2px; justify-items: end; }
+.student-dashboard-pending-ready small { color: #98a2b3; font-size: 0.61rem; }
+.student-dashboard-pending-ready strong { color: #92400E; font-size: 0.8rem; }
+.student-dashboard-pending-details { display: inline-flex; align-items: center; gap: 2px; color: #92400E; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+.student-dashboard-pending-details svg { width: 14px; height: 14px; }
+@media (max-width: 720px) {
+  .student-dashboard-pending-row { grid-template-columns: auto minmax(0, 1fr); }
+  .student-dashboard-pending-ready, .student-dashboard-pending-details { grid-column: 2; justify-items: start; }
+}
