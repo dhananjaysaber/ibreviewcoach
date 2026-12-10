@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Check, FileText, Mail, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 export type ModerationAvailability = {
@@ -117,6 +117,7 @@ type PendingRow = {
   subject: string | null;
   held_at: string | null;
   due_at: string | null;
+  uploaded_at?: string | null;
 };
 
 /** Reports that are with the moderator, for the signed-in student. */
@@ -124,9 +125,21 @@ export function usePendingModeratorReviews(): PendingRow[] {
   const [rows, setRows] = useState<PendingRow[]>([]);
   useEffect(() => {
     let alive = true;
-    void supabase.rpc('get_my_pending_moderator_reviews').then(({ data, error }) => {
-      if (alive && !error && Array.isArray(data)) setRows(data as PendingRow[]);
-    });
+    void (async () => {
+      const { data, error } = await supabase.rpc('get_my_pending_moderator_reviews');
+      if (!alive || error || !Array.isArray(data)) return;
+      const base = data as PendingRow[];
+      setRows(base);
+      if (base.length === 0) return;
+      // The upload date is read from the student's own submissions; the card works without it.
+      const { data: dates } = await supabase
+        .from('ia_submissions')
+        .select('id, uploaded_at')
+        .in('id', base.map((r) => r.submission_id));
+      if (!alive || !Array.isArray(dates)) return;
+      const byId = new Map(dates.map((d) => [d.id as string, (d.uploaded_at as string | null) ?? null]));
+      setRows(base.map((r) => ({ ...r, uploaded_at: byId.get(r.submission_id) ?? null })));
+    })();
     return () => { alive = false; };
   }, []);
   return rows;
@@ -148,34 +161,61 @@ export function PendingModeratorReviews() {
   );
 }
 
-/** Calm notice for My IA Reports: reports that are with the moderator are not lost. */
+function formatUploadedOn(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** Calm, premium notice for My IA Reports: a report with the moderator is not lost. */
 export function ModeratorPendingCard({ rows }: { rows: PendingRow[] }) {
   if (rows.length === 0) return null;
   return (
-    <section className="premium-pending-moderator" role="status">
-      <ShieldCheck aria-hidden="true" />
-      <div>
-        <strong>
-          {rows.length === 1
-            ? 'Your IA has been uploaded and sent to our moderator'
-            : 'Your IAs have been uploaded and sent to our moderator'}
-        </strong>
-        <p>
-          An IB moderator with 20+ years of teaching experience will review and mark it. Your
-          report will appear here when it is ready, and we will email you as soon as it is
-          available. You do not need to do anything or keep this page open.
-        </p>
-        <ul>
-          {rows.map((r) => (
-            <li key={r.submission_id}>
-              <span>{r.original_filename ?? 'Your IA'}</span>
-              <em>Ready by {formatReadyBy(r.due_at)}</em>
-            </li>
-          ))}
-        </ul>
-        <small>Your review credit is held for you and is only used when your report is released.</small>
-      </div>
-    </section>
+    <div className="premium-pending-list" role="status">
+      {rows.map((r) => {
+        const uploaded = formatUploadedOn(r.uploaded_at);
+        return (
+          <article className="premium-pending-moderator" key={r.submission_id}>
+            <div className="premium-pending-head">
+              <span className="premium-pending-tile"><FileText aria-hidden="true" /></span>
+              <div className="premium-pending-title">
+                <em><ShieldCheck aria-hidden="true" /> With our moderator</em>
+                <h3>Your IA has been uploaded and sent to our moderator</h3>
+                <p className="premium-pending-file">
+                  <strong>{r.original_filename ?? 'Your IA'}</strong>
+                  {uploaded && <span>Uploaded {uploaded}</span>}
+                </p>
+              </div>
+              <div className="premium-pending-ready">
+                <small>Ready by</small>
+                <strong>{formatReadyBy(r.due_at)}</strong>
+              </div>
+            </div>
+
+            <ol className="premium-pending-steps" aria-label="What happens next">
+              <li className="is-done">
+                <span><Check aria-hidden="true" /></span>
+                <div><strong>Uploaded</strong><small>Your IA has reached us safely</small></div>
+              </li>
+              <li className="is-current">
+                <span>2</span>
+                <div><strong>Marked by our IB moderator</strong><small>20+ years of teaching experience</small></div>
+              </li>
+              <li>
+                <span><Mail aria-hidden="true" /></span>
+                <div><strong>Report ready</strong><small>It appears here and we email you</small></div>
+              </li>
+            </ol>
+
+            <p className="premium-pending-note">
+              You do not need to do anything or keep this page open. Your review credit is held for
+              you and is only used when your report is released.
+            </p>
+          </article>
+        );
+      })}
+    </div>
   );
 }
 
