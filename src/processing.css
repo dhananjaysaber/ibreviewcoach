@@ -1740,3 +1740,6 @@
   }
 }
 
+
+.processing-error .processing-support { margin-top: 14px; padding-top: 12px; border-top: 1px solid #efb8b1; }
+.processing-error .processing-support a { color: inherit; font-weight: 700; text-decoration: underline; }

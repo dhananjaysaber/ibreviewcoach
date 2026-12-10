@@ -458,3 +458,13 @@ h3, h4, h5 { font-family: var(--p-sans) !important; font-weight: 650; letter-spa
 .paypal-primary-action.paypal-wide-action svg { flex: 0 0 auto; width: 26px !important; height: 26px !important; margin: 0 !important; stroke-width: 2; }
 .paypal-checkout-icon svg, .paypal-checkout-icon svg * { color: #0B1120 !important; stroke: #0B1120 !important; opacity: 1 !important; }
 .paypal-checkout-icon svg { width: 34px !important; height: 34px !important; stroke-width: 2 !important; }
+
+/* Moderator hold: calm notice in My IA Reports */
+.premium-pending-moderator { display: flex; align-items: flex-start; gap: 14px; margin: 0 0 18px; padding: 18px 20px; border: 1px solid #cfe3d4; border-radius: 18px; background: #f2f9f3; color: #1f4a2c; }
+.premium-pending-moderator > svg { width: 24px; height: 24px; flex: 0 0 auto; margin-top: 2px; }
+.premium-pending-moderator strong { display: block; margin-bottom: 5px; font-size: 1.02rem; }
+.premium-pending-moderator p { margin: 0 0 10px; line-height: 1.55; }
+.premium-pending-moderator ul { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.premium-pending-moderator li { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: space-between; padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .75); border: 1px solid #dcebdf; font-weight: 600; }
+.premium-pending-moderator li em { font-style: normal; font-weight: 500; }
+.premium-pending-moderator small { display: block; opacity: .85; line-height: 1.5; }

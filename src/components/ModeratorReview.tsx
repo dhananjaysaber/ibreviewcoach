@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 export type ModerationAvailability = {
@@ -118,8 +119,8 @@ type PendingRow = {
   due_at: string | null;
 };
 
-/** Small card for My Account: reports that are with the moderator. */
-export function PendingModeratorReviews() {
+/** Reports that are with the moderator, for the signed-in student. */
+export function usePendingModeratorReviews(): PendingRow[] {
   const [rows, setRows] = useState<PendingRow[]>([]);
   useEffect(() => {
     let alive = true;
@@ -128,6 +129,12 @@ export function PendingModeratorReviews() {
     });
     return () => { alive = false; };
   }, []);
+  return rows;
+}
+
+/** Small card for My Account: reports that are with the moderator. */
+export function PendingModeratorReviews() {
+  const rows = usePendingModeratorReviews();
   if (rows.length === 0) return null;
   return (
     <div style={box} role="status">
@@ -138,6 +145,37 @@ export function PendingModeratorReviews() {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Calm notice for My IA Reports: reports that are with the moderator are not lost. */
+export function ModeratorPendingCard({ rows }: { rows: PendingRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <section className="premium-pending-moderator" role="status">
+      <ShieldCheck aria-hidden="true" />
+      <div>
+        <strong>
+          {rows.length === 1
+            ? 'Your IA has been uploaded and sent to our moderator'
+            : 'Your IAs have been uploaded and sent to our moderator'}
+        </strong>
+        <p>
+          An IB moderator with 20+ years of teaching experience will review and mark it. Your
+          report will appear here when it is ready, and we will email you as soon as it is
+          available. You do not need to do anything or keep this page open.
+        </p>
+        <ul>
+          {rows.map((r) => (
+            <li key={r.submission_id}>
+              <span>{r.original_filename ?? 'Your IA'}</span>
+              <em>Ready by {formatReadyBy(r.due_at)}</em>
+            </li>
+          ))}
+        </ul>
+        <small>Your review credit is held for you and is only used when your report is released.</small>
+      </div>
+    </section>
   );
 }
 
