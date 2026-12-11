@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { loadAppSettings, saveAppSetting } from '../lib/rightClick';
 import { ModeratedAdminReport } from './ModeratedAdminReport';
+import { useMarkMap } from '../lib/useMarkMap';
+import { StudentWorkspace, ProgressView } from './StudentWorkspace';
+import { AnnotatedCopy } from './AnnotatedCopy';
+import { WordCountFixTab } from './WorkspaceParts';
 
 type QueueRow = {
   submission_id: string;
@@ -292,71 +296,71 @@ function ModerationControls() {
   );
 }
 
+const LEVEL_TEXT: Record<string, string> = { '0': 'Level 0', '1-2': 'Level 1-2', '3-4': 'Level 3-4', '5-6': 'Level 5-6' };
+type StudentTab = 'marks' | 'anncopy' | 'progress' | 'wordfix';
+const STUDENT_TABS: [StudentTab, string, string][] = [
+  ['marks', 'Fix your IA', 'Section by section'],
+  ['anncopy', 'Annotated copy', 'Comments beside your report'],
+  ['progress', 'Progress', 'Fixes you have ticked'],
+  ['wordfix', 'Word count fix', 'Cut list'],
+];
+
+/** The moderator's page for one held report: the new marking (strand by strand), adjustments, and the exact page the student will see. */
 function ModerationReviewEditor({
   submissionId, onClose, onDone,
 }: { submissionId: string; onClose: () => void; onDone: (msg: string) => void }) {
   const [data, setData] = useState<ReviewPayload | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [marks, setMarks] = useState<Record<string, { low: string; high: string; band: string; rationale: string }>>({});
-  const [findings, setFindings] = useState<Record<string, { issue: string; specific_action: string; why: string }>>({});
+  const [view, setView] = useState<'marking' | 'student'>('marking');
+  const [tab, setTab] = useState<StudentTab>('marks');
+  const [edits, setEdits] = useState<Record<string, { mark: string; why: string }>>({});
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [showText, setShowText] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [saved, setSaved] = useState('');
+  const mm = useMarkMap(submissionId, false, true);
+  const map = mm.map;
 
   useEffect(() => {
     let alive = true;
     void supabase.rpc('admin_get_ia_review_for_moderation', { p_submission_id: submissionId }).then(({ data: d, error: e }) => {
       if (!alive) return;
       if (e || !d) { setError('This report could not be opened.'); return; }
-      const p = d as ReviewPayload;
-      setData(p);
-      const m: typeof marks = {};
-      for (const c of p.criteria) {
-        m[c.criterion] = {
-          low: String(c.indicative_mark_range?.[0] ?? 0),
-          high: String(c.indicative_mark_range?.[1] ?? 0),
-          band: c.indicative_band ?? '',
-          rationale: c.why_this_range ?? '',
-        };
-      }
-      setMarks(m);
-      const f: typeof findings = {};
-      for (const x of p.findings) f[x.id] = { issue: x.issue ?? '', specific_action: x.specific_action ?? '', why: x.why ?? '' };
-      setFindings(f);
+      setData(d as ReviewPayload);
     });
     return () => { alive = false; };
   }, [submissionId]);
 
+  // Whenever the saved marking changes, the boxes show what is saved.
+  useEffect(() => {
+    if (!map) return;
+    const e: typeof edits = {};
+    for (const c of map.criteria) e[c.code] = { mark: String(c.mark), why: c.why_mark };
+    setEdits(e);
+  }, [map]);
+
   async function persist(): Promise<boolean> {
-    if (!data) return false;
-    const criteria = data.criteria.map((c) => ({
-      criterion: c.criterion,
-      mark_low: Number(marks[c.criterion]?.low),
-      mark_high: Number(marks[c.criterion]?.high),
-      band: marks[c.criterion]?.band ?? '',
-      rationale: marks[c.criterion]?.rationale ?? '',
-    }));
-    if (criteria.some((c) => !Number.isFinite(c.mark_low) || !Number.isFinite(c.mark_high))) {
-      setError('Every mark must be a number.'); return false;
+    if (!map) return false;
+    const marks = map.criteria.map((c) => ({ code: c.code, mark: Number(edits[c.code]?.mark), why_mark: edits[c.code]?.why ?? c.why_mark }));
+    if (marks.some((m, i) => !Number.isInteger(m.mark) || m.mark < 0 || m.mark > map.criteria[i].max)) {
+      setError('Each criterion mark must be a whole number from 0 to 6.'); return false;
     }
-    const { error: e } = await supabase.rpc('admin_save_ia_moderation_edits', {
-      p_submission_id: submissionId,
-      p_criteria: criteria,
-      p_findings: Object.entries(findings).map(([id, v]) => ({ id, ...v })),
-    });
-    if (e) { setError(e.message || 'Could not save.'); return false; }
+    const changed = marks.filter((m, i) => m.mark !== map.criteria[i].mark || m.why_mark !== map.criteria[i].why_mark);
+    if (!changed.length) return true;
+    const ok = await mm.adjust(changed);
+    if (!ok) { setError('The changes could not be saved. Please try again.'); return false; }
     return true;
   }
 
   async function onSave() {
     setBusy(true); setError(''); setSaved('');
-    if (await persist()) setSaved('Changes saved.');
+    if (await persist()) setSaved('Changes saved. The student view now shows them.');
     setBusy(false);
   }
 
   async function onPublish() {
-    if (!data) return;
+    if (!data || !map) return;
     setConfirming(false);
     setBusy(true); setError(''); setSaved('');
     if (!(await persist())) { setBusy(false); return; }
@@ -379,16 +383,9 @@ function ModerationReviewEditor({
   if (error && !data) return <section className="admin-panel"><p className="mod-msg-bad">{error}</p><button type="button" className="admin-secondary-button" onClick={onClose}>Back</button></section>;
   if (!data) return <section className="admin-panel"><p className="mod-empty">Loading…</p></section>;
   const awaiting = data.submission.moderation_status === 'awaiting';
-  const setMark = (code: string, patch: Partial<{ low: string; high: string; band: string; rationale: string }>) =>
-    setMarks({ ...marks, [code]: { ...marks[code], ...patch } });
-  const setFinding = (id: string, patch: Partial<{ issue: string; specific_action: string; why: string }>) =>
-    setFindings({ ...findings, [id]: { ...findings[id], ...patch } });
-  const byCriterion = new Map<string, Finding[]>();
-  for (const f of data.findings) byCriterion.set(f.criterion_code, [...(byCriterion.get(f.criterion_code) ?? []), f]);
-  const total = data.criteria.reduce(
-    (a, c) => [a[0] + (Number(marks[c.criterion]?.low) || 0), a[1] + (Number(marks[c.criterion]?.high) || 0), a[2] + (c.criterion_max_marks ?? 6)],
-    [0, 0, 0],
-  );
+  const marking = mm.busy === 'marking' || mm.busy === 'plan' || mm.busy === 'annotate';
+  const stepText = mm.busy === 'marking' ? 'Step 1 of 3: marking the IA strand by strand (about a minute)…' : mm.busy === 'plan' ? 'Step 2 of 3: writing the fix plan and the cut list (about a minute)…' : mm.busy === 'annotate' ? 'Step 3 of 3: preparing the annotated copy…' : '';
+  const needsAnnotated = !!map && !Object.values(map.annotations ?? {}).some(Array.isArray);
 
   return (
     <div className="mod-editor">
@@ -403,57 +400,100 @@ function ModerationReviewEditor({
           </p>
         </div>
         <div className="mod-editor-total">
-          <b>{total[0]}–{total[1]}</b>
-          <span>of {total[2]} marks</span>
+          <b>{map ? `${map.mark}/${map.maximum}` : '–'}</b>
+          <span>{map ? 'one mark per criterion' : 'not marked yet'}</span>
         </div>
       </header>
 
       {!awaiting && <div className="mod-note">This report is already published and can no longer be edited.</div>}
       {error && <div className="mod-note mod-note-bad" role="alert">{error}</div>}
+      {mm.error && <div className="mod-note mod-note-bad" role="alert">{mm.error}</div>}
       {saved && <div className="mod-note" role="status">{saved}</div>}
 
-      <div className="mod-crit-grid">
-        {data.criteria.map((c) => (
-          <section key={c.criterion} className="admin-panel mod-crit">
-            <div className="mod-crit-head">
-              <h3>{c.criterion_name ?? c.criterion}</h3>
-              <span>out of {c.criterion_max_marks ?? 6}</span>
-            </div>
-            <div className="mod-marks">
-              <label><span>Low</span><input inputMode="numeric" disabled={!awaiting} value={marks[c.criterion]?.low ?? ''} onChange={(e) => setMark(c.criterion, { low: e.target.value })} /></label>
-              <i>to</i>
-              <label><span>High</span><input inputMode="numeric" disabled={!awaiting} value={marks[c.criterion]?.high ?? ''} onChange={(e) => setMark(c.criterion, { high: e.target.value })} /></label>
-              <label className="mod-band"><span>Band</span><input disabled={!awaiting} value={marks[c.criterion]?.band ?? ''} onChange={(e) => setMark(c.criterion, { band: e.target.value })} /></label>
-            </div>
-            <label className="mod-field">
-              <span>Why this mark</span>
-              <textarea disabled={!awaiting} rows={3} value={marks[c.criterion]?.rationale ?? ''} onChange={(e) => setMark(c.criterion, { rationale: e.target.value })} />
-            </label>
-
-            {(byCriterion.get(c.criterion) ?? []).length > 0 && (
-              <details className="mod-findings">
-                <summary>{(byCriterion.get(c.criterion) ?? []).length} comments for this criterion</summary>
-                {(byCriterion.get(c.criterion) ?? []).map((f) => (
-                  <div key={f.id} className="mod-finding">
-                    <strong>{f.section_title ?? 'Comment'}</strong>
-                    {f.evidence_excerpt && <blockquote>{f.evidence_excerpt}</blockquote>}
-                    <label className="mod-field"><span>Issue</span><textarea rows={2} disabled={!awaiting} value={findings[f.id]?.issue ?? ''} onChange={(e) => setFinding(f.id, { issue: e.target.value })} /></label>
-                    <label className="mod-field"><span>What to do</span><textarea rows={2} disabled={!awaiting} value={findings[f.id]?.specific_action ?? ''} onChange={(e) => setFinding(f.id, { specific_action: e.target.value })} /></label>
-                    <label className="mod-field"><span>Why</span><textarea rows={2} disabled={!awaiting} value={findings[f.id]?.why ?? ''} onChange={(e) => setFinding(f.id, { why: e.target.value })} /></label>
-                  </div>
-                ))}
-              </details>
-            )}
-          </section>
-        ))}
+      <div className="mod-seg" role="tablist" aria-label="Moderator view">
+        <button type="button" role="tab" aria-selected={view === 'marking'} className={view === 'marking' ? 'on' : ''} onClick={() => setView('marking')}>Marking and changes</button>
+        <button type="button" role="tab" aria-selected={view === 'student'} className={view === 'student' ? 'on' : ''} onClick={() => setView('student')}>Student view</button>
       </div>
 
-      <details className="admin-panel mod-text" open={showText} onToggle={(e) => setShowText((e.target as HTMLDetailsElement).open)}>
-        <summary>The student’s text</summary>
-        <pre>{data.extracted_text ?? ''}</pre>
-      </details>
+      {!map && (
+        <section className="admin-panel">
+          <h3>{mm.checked ? 'Run the new marking' : 'Loading…'}</h3>
+          <p>The IA is marked once against the IB SEHS strand sheet and the moderator template. This gives one whole-number mark for each criterion, the fix plan, the cut list and the annotated copy. It takes about three minutes and uses no student credit.</p>
+          {mm.checked && (
+            <button type="button" className="admin-primary-button" disabled={marking || !awaiting} onClick={() => void mm.generate()}>
+              {marking ? 'Working…' : 'Run the new marking'}
+            </button>
+          )}
+          {stepText && <p role="status">{stepText}</p>}
+        </section>
+      )}
 
-      {awaiting && (
+      {map && needsAnnotated && awaiting && (
+        <section className="admin-panel">
+          <p>The annotated copy has not been prepared yet.</p>
+          <button type="button" className="admin-secondary-button" disabled={marking} onClick={() => void mm.run('annotate')}>{mm.busy === 'annotate' ? 'Preparing…' : 'Prepare the annotated copy'}</button>
+        </section>
+      )}
+
+      {map && view === 'marking' && (
+        <>
+          <div className="mod-crit-grid">
+            {map.criteria.map((c) => (
+              <section key={c.code} className="admin-panel mod-crit">
+                <div className="mod-crit-head">
+                  <h3>{c.criterion}</h3>
+                  <span>out of {c.max}</span>
+                </div>
+                <div className="mod-marks">
+                  <label><span>Mark</span><input inputMode="numeric" disabled={!awaiting} value={edits[c.code]?.mark ?? ''} onChange={(e) => setEdits({ ...edits, [c.code]: { ...edits[c.code], mark: e.target.value } })} /></label>
+                  <span className="mod-pill mod-pill-ok">Marked as {c.mark}</span>
+                </div>
+                <ul className="mod-findings" style={{ listStyle: 'none', padding: 0, margin: '8px 0' }}>
+                  {c.strands.map((st) => (
+                    <li key={st.id}><strong>{st.id} {st.name}</strong> · {LEVEL_TEXT[st.level] ?? st.level}</li>
+                  ))}
+                </ul>
+                <label className="mod-field">
+                  <span>Why this mark (shown to the teacher view only)</span>
+                  <textarea disabled={!awaiting} rows={4} value={edits[c.code]?.why ?? ''} onChange={(e) => setEdits({ ...edits, [c.code]: { ...edits[c.code], why: e.target.value } })} />
+                </label>
+              </section>
+            ))}
+          </div>
+          {(map.limits?.length ?? 0) > 0 && (
+            <details className="admin-panel mod-text">
+              <summary>What is holding the marks down ({map.limits?.length ?? 0})</summary>
+              <ul>{(map.limits ?? []).map((l, i) => <li key={i}><strong>{l.strand ?? l.criterion}</strong>: {l.detail}</li>)}</ul>
+            </details>
+          )}
+          <details className="admin-panel mod-text" open={showText} onToggle={(e) => setShowText((e.target as HTMLDetailsElement).open)}>
+            <summary>The student’s text</summary>
+            <pre>{data.extracted_text ?? ''}</pre>
+          </details>
+        </>
+      )}
+
+      {map && view === 'student' && (
+        <section className="admin-panel" aria-label="What the student will see">
+          <p className="mod-empty" style={{ textAlign: 'left' }}>This is exactly what the student will see. Ticks here are for preview only.</p>
+          <nav className="review-tabbar" aria-label="IA review sections">
+            <div className="review-tabgroup" role="tablist" aria-label="Student report tabs">
+              <span className="review-tabgroup-label">For the student</span>
+              {STUDENT_TABS.map(([id, label, hint]) => (
+                <button key={id} className={`review-tab ${tab === id ? 'review-tab-active' : ''}`} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+                  <span><strong>{label}</strong><small>{hint}</small></span>
+                </button>
+              ))}
+            </div>
+          </nav>
+          {tab === 'marks' && <StudentWorkspace mm={mm} submissionId={submissionId} isFreePreview={false} ticks={ticks} setTick={(k, v) => setTicks((t) => ({ ...t, [k]: v }))} />}
+          {tab === 'anncopy' && <AnnotatedCopy mm={mm} />}
+          {tab === 'progress' && <ProgressView mm={mm} ticks={ticks} />}
+          {tab === 'wordfix' && <WordCountFixTab mm={mm} />}
+        </section>
+      )}
+
+      {awaiting && map && (
         <div className="mod-actionbar">
           {confirming ? (
             <>
@@ -465,7 +505,7 @@ function ModerationReviewEditor({
             <>
               <span>Publishing uses the student’s credit and emails them.</span>
               <button type="button" className="admin-secondary-button" disabled={busy} onClick={() => void onSave()}>{busy ? 'Working…' : 'Save changes'}</button>
-              <button type="button" className="admin-primary-button" disabled={busy} onClick={() => setConfirming(true)}>Save and publish</button>
+              <button type="button" className="admin-primary-button" disabled={busy || marking} onClick={() => setConfirming(true)}>Save and publish</button>
             </>
           )}
         </div>

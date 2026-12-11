@@ -5884,6 +5884,9 @@ function CompletionWorkspace({
   const moderated = useIsModerated(submission?.id);
   useEffect(() => { if (moderated) { setReviewSpace('student'); setActiveTab('marks'); } }, [moderated]);
   const mm = useMarkMap(submission?.id ?? '', isFreeReview);
+  // A moderated report is shown with the new marking whenever one was saved. The old band-range pages are only a fallback for
+  // older reports that were never marked this way.
+  const legacyModerated = moderated && mm.checked && !mm.map;
   const [ticks, setTick] = useTicks(submission?.id ?? '');
   useEffect(() => { if (mm.map) setMarkMapScore({ mark: mm.map.mark, maximum: mm.map.maximum }); }, [mm.map]);
 
@@ -6469,21 +6472,21 @@ function CompletionWorkspace({
                 {reviewSpace === 'teacher' && activeTab === 'markmap' && (
                   <TeacherWorkspace mm={mm} submissionId={submission?.id ?? ''} isFreePreview={isFreeReview} openAnnotated={() => setActiveTab('anncopy')} />
                 )}
-                {moderated && activeTab === 'marks' && (
+                {legacyModerated && activeTab === 'marks' && (
                   <ModeratedFixTab findings={reviewData.findings as never} criteria={reviewData.criteria as never} submissionId={submission?.id ?? ''} ticks={ticks} setTick={setTick} />
                 )}
-                {moderated && activeTab === 'progress' && (
+                {legacyModerated && activeTab === 'progress' && (
                   <ModeratedProgressTab findings={reviewData.findings as never} criteria={reviewData.criteria as never} ticks={ticks} />
                 )}
-                {moderated && activeTab === 'anncopy' && (
+                {legacyModerated && activeTab === 'anncopy' && (
                   <ModeratedAnnotatedTab findings={reviewData.findings as never} criteria={reviewData.criteria as never} loadText={mm.loadText} />
                 )}
-                {!moderated && activeTab === 'marks' && (
+                {!legacyModerated && activeTab === 'marks' && (
                   <StudentWorkspace mm={mm} submissionId={submission?.id ?? ''} isFreePreview={isFreeReview} ticks={ticks} setTick={setTick} />
                 )}
                 {reviewSpace !== 'teacher' && !isFreeReview && activeTab === 'wordfix' && <WordCountFixTab mm={mm} />}
-                {!moderated && activeTab === 'progress' && <ProgressView mm={mm} ticks={ticks} />}
-                {!moderated && activeTab === 'anncopy' && (isFreeReview
+                {!legacyModerated && activeTab === 'progress' && <ProgressView mm={mm} ticks={ticks} />}
+                {!legacyModerated && activeTab === 'anncopy' && (isFreeReview
                   ? <section className="ws"><p className="w-note">The annotated copy needs the full review.</p></section>
                   : <AnnotatedCopy mm={mm} teacher={reviewSpace === 'teacher'} canToggle={reviewSpace === 'teacher'} />)}
 
