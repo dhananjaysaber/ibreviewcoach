@@ -2715,6 +2715,17 @@ function AuthPanel({
               {busy ? 'Sending confirmation…' : 'Continue with email'}
             </button>
 
+            <p className="auth-existing">
+              Already have an account?
+              <button
+                type="button"
+                onClick={() => onModeChange('sign-in')}
+                disabled={busy}
+              >
+                Sign in
+              </button>
+            </p>
+
             <button
               className="auth-text-button"
               type="button"
@@ -2909,7 +2920,7 @@ function AuthPanelHeading({ mode }: AuthPanelHeadingProps) {
       eyebrow: 'Confirmation sent',
       title: 'Check your email',
       description:
-        'Open the Supabase confirmation email to return and create your password.',
+        'Open the confirmation email to return and create your password.',
     },
     'set-password': {
       eyebrow: 'Email confirmed',
