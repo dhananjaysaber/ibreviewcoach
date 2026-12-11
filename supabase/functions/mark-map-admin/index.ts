@@ -111,9 +111,11 @@ Deno.serve(async (req) => {
   if (action === 'annotate') {
     deadline = Date.now() + 100_000;
     try {
-      const raw = await callClaude(apiKey, ANNOTATE_SYSTEM, buildAnnotatePrompt(stored!.result as never), 6000);
+      const raw = await callClaude(apiKey, ANNOTATE_SYSTEM, buildAnnotatePrompt(stored!.result as never), 9000);
+      // Trim any over-long comment to 65 words so it is kept rather than dropped.
+      if (raw && Array.isArray((raw as { comments?: unknown }).comments)) for (const c of (raw as { comments: Record<string, unknown>[] }).comments) { if (typeof c?.text === 'string') { const w = c.text.split(/\s+/); if (w.length > 65) c.text = w.slice(0, 65).join(' '); } }
       const annotations = assembleAnnotations(raw, stored!.result as never);
-      if (!annotations) return reply(502, { error: 'The annotated copy could not be prepared. Please try again.' });
+      if (!annotations) { console.error('annotate: unusable output', raw ? JSON.stringify(raw).slice(0, 400) : 'null'); return reply(502, { error: 'The annotated copy could not be prepared. Please try again.' }); }
       const next = { ...(stored!.result as Record<string, unknown>), annotations };
       const { error: aErr } = await db.from('ia_mark_maps').upsert({ submission_id, student_id: studentId, map_version: VERSION, result: next, model_id: MODEL }, { onConflict: 'submission_id,map_version' });
       if (aErr) return reply(500, { error: 'Could not save the annotated copy' });
