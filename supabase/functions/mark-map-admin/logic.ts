@@ -21,12 +21,40 @@ export const TEMPLATE_BUDGETS: { re: RegExp; label: string; min?: number; max: n
 ];
 export type SectionWords = { heading: string; words: number; table_words: number; budget: { label: string; min?: number; max: number } | null };
 
+
+const NUMROW = (t: string) => /\d/.test(t) && !/[A-Za-z]{4,}/.test(t) && t.trim().split(/\s+/).length >= 3;
+/**
+ * Some PDFs give table rows as plain lines (often tagged as headings). A run of at least three number-only lines, plus the
+ * short header lines just above it, is a data table: mark those blocks as table_text so they are not counted as words.
+ * Mirrors asTableRows in src/lib/markMap.ts.
+ */
+export function asTableRows(blocks: Block[]): Block[] {
+  const out = blocks.map((b) => ({ ...b }));
+  let i = 0;
+  while (i < out.length) {
+    if (!NUMROW(out[i].text) || out[i].block_type === 'table_text') { i++; continue; }
+    let j = i; while (j < out.length && NUMROW(out[j].text)) j++;
+    if (j - i >= 3) {
+      for (let k = i; k < j; k++) out[k].block_type = 'table_text';
+      for (let k = i - 1; k >= 0 && i - k <= 6; k--) {
+        const b = out[k], w = b.text.trim().split(/\s+/).length;
+        const looksHead = w <= 24 && !/[.!?]$/.test(b.text.trim()) && (b.block_type !== 'heading' || /[\d()]/.test(b.text));
+        if (!looksHead) break;
+        b.block_type = 'table_text';
+      }
+    }
+    i = j;
+  }
+  return out;
+}
+
 /**
  * Splits the IA for marking and for the word-count guide. The WHOLE body is marked. Following the IB workshop guidance,
  * data tables, graphs, references and appendices do not count towards the 3,200-word limit and appendices are not assessed.
  * cutAt marks where an examiner would stop reading.
  */
-export function splitDocument(blocks: Block[]) {
+export function splitDocument(rawBlocks: Block[]) {
+  const blocks = asTableRows(rawBlocks);
   const body: Block[] = [], appendix: Block[] = [];
   const sections: SectionWords[] = [];
   let inAppendix = false, inRefs = false, counted = 0, cutAt: { block_index: number; heading: string; page: number | null } | null = null;

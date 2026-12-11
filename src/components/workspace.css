@@ -156,3 +156,11 @@
 .ws .w-cut-save b{font-family:var(--w-head);font-weight:800;font-size:1.35rem;color:var(--w-green)}
 .ws .w-cut-save span:nth-of-type(1){font-size:.72rem;color:var(--w-muted)}
 @media(max-width:640px){.ws .w-cut-sum{grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}.ws .w-cut-sum>div.w-cut-arrow{display:none}.ws .w-cut-sum b{font-size:1.35rem}.ws .w-cut-sum .w-mono{font-size:.62rem}.ws .w-tcard{padding:14px}.ws .w-cut{grid-template-columns:30px 1fr}.ws .w-cut-save{grid-column:2;flex-direction:row;align-items:baseline;gap:6px}}
+
+/* Data tables in the annotated copy */
+.ws .w-tbl{border:1px solid var(--w-line);border-radius:8px;overflow:hidden;font-family:var(--w-mono);font-size:.78rem}
+.ws .w-tbl-h{background:var(--w-ground);padding:6px 10px;color:var(--w-muted);border-bottom:1px solid var(--w-line)}
+.ws .w-tbl table{width:100%;border-collapse:collapse}
+.ws .w-tbl td{padding:3px 10px;border-top:1px solid var(--w-line);text-align:right}
+.ws .w-tbl tr:first-child td{border-top:0}
+.ws .w-tbl tr:nth-child(even) td{background:#fafbfc}

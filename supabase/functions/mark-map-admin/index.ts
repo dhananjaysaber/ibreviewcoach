@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply(400, { error: 'Invalid JSON' }); }
   const { submission_id } = body;
-  const action = body.action === 'generate' ? 'generate' : body.action === 'plan' ? 'plan' : body.action === 'adjust' ? 'adjust' : body.action === 'trim' ? 'trim' : body.action === 'annotate' ? 'annotate' : body.action === 'text' ? 'text' : 'get';
+  const action = body.action === 'generate' ? 'generate' : body.action === 'plan' ? 'plan' : body.action === 'adjust' ? 'adjust' : body.action === 'recount' ? 'recount' : body.action === 'trim' ? 'trim' : body.action === 'annotate' ? 'annotate' : body.action === 'text' ? 'text' : 'get';
   if (!isUuid(submission_id)) return reply(400, { error: 'submission_id required' });
 
   const db = createClient(url, service, { auth: { persistSession: false } });
@@ -90,6 +90,22 @@ Deno.serve(async (req) => {
     const next = { ...prev, criteria, ...totals(criteria as never), moderator_adjusted: true };
     const { error: adjErr } = await db.from('ia_mark_maps').upsert({ submission_id, student_id: studentId, map_version: VERSION, result: next, model_id: MODEL }, { onConflict: 'submission_id,map_version' });
     if (adjErr) return reply(500, { error: 'Could not save the changes' });
+    return reply(200, { map: next, created_at: new Date().toISOString() });
+  }
+  if (action === 'recount') {
+    // Recount the words with the current table rules and clear the cut list so it can be made again. Marks are not changed.
+    if (!stored?.result) return reply(409, { error: 'Mark the IA first.' });
+    const { data: rr, error: rErr } = await db.from('ia_document_blocks').select('block_index,block_type,page_number,section_title,text').eq('submission_id', submission_id).order('block_index').limit(5000);
+    if (rErr || !rr?.length) return reply(409, { error: 'The IA text is not available for this report.' });
+    const sp = splitDocument(rr as Block[]);
+    const prev = stored.result as Record<string, unknown> & { limits?: { kind: string }[] };
+    const next = {
+      ...prev, trim: null, over_word_limit: sp.overLimit,
+      word_count: { counted: sp.totalCounted, limit: WORD_LIMIT, over_by: sp.overBy, cut_at: sp.cutAt, sections: sp.sections },
+      limits: [...(prev.limits ?? []).filter((x) => x.kind !== 'words'), ...wordLimits(sp.sections)],
+    };
+    const { error: cErr } = await db.from('ia_mark_maps').upsert({ submission_id, student_id: studentId, map_version: VERSION, result: next, model_id: MODEL }, { onConflict: 'submission_id,map_version' });
+    if (cErr) return reply(500, { error: 'Could not save the new word count' });
     return reply(200, { map: next, created_at: new Date().toISOString() });
   }
   if (action === 'generate' && stored?.result) return reply(200, { map: stored.result, created_at: stored.created_at });

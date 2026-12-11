@@ -83,3 +83,29 @@ export { STRAND_NAMES };
 
 /** True once the passage-specific comments exist (older maps stored one text per strand and need preparing again). */
 export const hasAnnotations = (m: { annotations?: Record<string, string[] | string> }) => Object.values(m.annotations ?? {}).some(Array.isArray);
+
+const NUMROW = (t: string) => /\d/.test(t) && !/[A-Za-z]{4,}/.test(t) && t.trim().split(/\s+/).length >= 3;
+/**
+ * Some PDFs give table rows as plain lines (often tagged as headings). A run of at least three number-only lines, plus the
+ * short header lines just above it, is a data table: mark those blocks as table_text so they are shown as a table and are
+ * not counted as words. Mirrors the same function in the mark-map functions.
+ */
+export function asTableRows<T extends ReportBlock>(blocks: T[]): T[] {
+  const out = blocks.map((b) => ({ ...b }));
+  let i = 0;
+  while (i < out.length) {
+    if (!NUMROW(out[i].text) || out[i].block_type === 'table_text') { i++; continue; }
+    let j = i; while (j < out.length && NUMROW(out[j].text)) j++;
+    if (j - i >= 3) {
+      for (let k = i; k < j; k++) out[k].block_type = 'table_text';
+      for (let k = i - 1; k >= 0 && i - k <= 6; k--) {
+        const b = out[k], w = b.text.trim().split(/\s+/).length;
+        const looksHead = w <= 24 && !/[.!?]$/.test(b.text.trim()) && (b.block_type !== 'heading' || /[\d()]/.test(b.text));
+        if (!looksHead) break;
+        b.block_type = 'table_text';
+      }
+    }
+    i = j;
+  }
+  return out;
+}
