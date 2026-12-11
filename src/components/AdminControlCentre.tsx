@@ -30,6 +30,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { SettingsAdmin } from './SettingsAdmin';
 import { ModerationAdmin } from './ModerationAdmin';
+import { PaymentReminder } from './PaymentReminder';
 import { loadAppSettings, saveAppSetting } from '../lib/rightClick';
 import { useEffect as useEffectPP, useState as useStatePP } from 'react';
 
@@ -2605,7 +2606,7 @@ function StudentDrawer({
   );
 }
 
-function PaymentDrawer({
+export function PaymentDrawer({
   detail,
   close,
 }: {
@@ -2648,6 +2649,15 @@ function PaymentDrawer({
               'IA review credits'}
           </p>
         </section>
+
+        {['pending', 'failed', 'cancelled'].includes(String(asText(order.status) ?? '').toLowerCase()) && asText(order.id) && (
+          <PaymentReminder
+            orderId={asText(order.id) as string}
+            email={asText(detail.student?.email) ?? null}
+            lastSentAt={asText((order.metadata as JsonRecord | undefined)?.reminder_sent_at)}
+            count={asInteger((order.metadata as JsonRecord | undefined)?.reminder_count)}
+          />
+        )}
 
         <Panel title="Order references">
           <div className="admin-detail-grid">
