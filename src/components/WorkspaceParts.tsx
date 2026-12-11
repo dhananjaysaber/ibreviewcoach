@@ -1,4 +1,5 @@
 import type { MarkMap } from '../lib/markMap';
+import { STRAND_NAMES } from '../lib/strandSheet';
 import type { useMarkMap } from '../lib/useMarkMap';
 import './workspace.css';
 
@@ -44,12 +45,44 @@ export function MarkGate({ mm, teacher }: { mm: MM; teacher?: boolean }) {
 
 /** The student's cut list. Shows only a list that already exists, so it never starts a new marking call. */
 function StudentCutList({ map, t }: { map: MarkMap; t: NonNullable<MarkMap['trim']> }) {
+  const { counted, limit, over_by } = map.word_count;
+  const after = Math.max(0, counted - t.total_saved);
+  const safe = t.items.filter((it) => !(it.serves && it.serves.length));
+  const careful = t.items.filter((it) => it.serves && it.serves.length);
+  const card = (it: (typeof t.items)[number]) => {
+    const n = t.items.indexOf(it) + 1;
+    const target = it.words - it.words_saved;
+    return (
+      <div className={'w-cut' + (it.action === 'remove' ? ' del' : '')} key={it.block_index}>
+        <div className="w-cut-n">{n}</div>
+        <div className="w-cut-body">
+          <div className="w-cut-top">
+            <span className="w-cut-badge">{it.action === 'remove' ? 'Delete' : 'Shorten'}</span>
+            <span className="w-cost">{it.section ?? 'Report'}{it.page ? ` · page ${it.page}` : ''}</span>
+          </div>
+          <div className="w-cut-find"><span className="w-mono">Find it: starts with</span><q>{it.preview}</q></div>
+          <p className="w-cut-do">{it.action === 'remove' ? `Delete this paragraph (${it.words} words).` : (target < 15 ? `Cut it from ${it.words} words down to one short sentence.` : `Cut it from ${it.words} words to about ${target} words.`)} {it.why}.</p>
+          {it.keep_point ? <p className="w-cut-keep"><b>Keep:</b> {it.keep_point}</p> : null}
+          {it.serves && it.serves.length ? <p className="w-cost w-cut-serves">This text helps your marks for {it.serves.map((id) => STRAND_NAMES[id] ?? id).join(', ')}, so keep its main point.</p> : null}
+        </div>
+        <div className="w-cut-save"><b>−{it.words_saved}</b><span>words</span><span className="w-cost">report: {Math.max(0, counted - it.running_total).toLocaleString()}</span></div>
+      </div>
+    );
+  };
   return (
     <div className="w-card w-tcard">
-      <h2>Cut list</h2>
-      <p className="w-cost" style={{ margin: '0 0 10px' }}>Your report has <b>{map.word_count.counted.toLocaleString()}</b> counted words and the limit is {map.word_count.limit.toLocaleString()}, so it is <b style={{ color: 'var(--w-red)' }}>{map.word_count.over_by} over</b>. These are the passages to cut or shorten first, in order. Tables, graphs, references and appendices are not counted.</p>
-      {t.items.map((it, k) => <div className="w-row" key={it.block_index}><span className="w-mono">{k + 1}</span><span>{it.preview}<br /><span className="w-cost">{it.section ?? 'Report'} · {it.action} · {it.why}</span></span><b>{it.words_saved}</b></div>)}
-      <p className="w-cost" style={{ margin: '8px 0 0' }}>{t.enough ? `Doing all of these saves ${t.total_saved} words, enough to get under the limit.` : `Doing all of these saves ${t.total_saved} of the ${t.over_by} words you need to cut.`} Text that is the only evidence for a strand is shortened, never removed. The number on the right is the words saved.</p>
+      <h2>Your word count fix</h2>
+      <p className="w-cost" style={{ margin: '0 0 12px' }}>Tables, graphs, references and appendices are not counted. Work down the list from step 1. Each step shows how many words you save and how long your report will be after it.</p>
+      <div className="w-cut-sum">
+        <div><span className="w-mono">Now</span><b>{counted.toLocaleString()}</b><small>words</small></div>
+        <div className="w-cut-arrow">→</div>
+        <div><span className="w-mono">After the fixes</span><b style={{ color: after <= limit ? 'var(--w-green)' : 'var(--w-red)' }}>{after.toLocaleString()}</b><small>words</small></div>
+        <div><span className="w-mono">Limit</span><b>{limit.toLocaleString()}</b><small>words</small></div>
+      </div>
+      <p className="w-cut-lead">{t.enough ? <>You are <b>{over_by} words over</b>. Doing every step saves {t.total_saved} words, which gets you under the limit. That is {t.items.length} steps.</> : <>You are <b>{over_by} words over</b>. These steps save {t.total_saved} of the {t.over_by} words you need to cut.</>}</p>
+      {safe.length > 0 && <><h3 className="w-cut-h">Cut these first <span className="w-cost">They earn no marks, so cutting them is safe</span></h3>{safe.map(card)}</>}
+      {careful.length > 0 && <><h3 className="w-cut-h">Then tighten these <span className="w-cost">They earn marks, so shorten them and keep the key point</span></h3>{careful.map(card)}</>}
+      <p className="w-cost" style={{ margin: '10px 0 0' }}>Text that is the only evidence for a strand is shortened, never deleted.</p>
     </div>
   );
 }
