@@ -4,6 +4,19 @@ import { MarkGate, type MM } from './WorkspaceParts';
 import { openAnnotatedEditor } from '../lib/annotatedEditor';
 import './workspace.css';
 
+const SMALL = new Set(['of', 'and', 'the', 'a', 'an', 'for', 'in', 'on', 'to', 'or', 'at', 'by']);
+/** A real section heading is short, in capitals or Title Case, and has no digits or half-closed brackets.
+ *  PDF tables often come through as bold-looking lines that are really pieces of table cells; those are shown as plain text. */
+export function isRealHeading(b: { block_type?: string | null; text: string }): boolean {
+  if (b.block_type !== 'heading' || b.text.length > 120) return false;
+  const t = b.text.trim();
+  if (/\d/.test(t) || /^(none|n\/a|yes|no)$/i.test(t)) return false;
+  if ((t.match(/\(/g) ?? []).length !== (t.match(/\)/g) ?? []).length) return false;
+  if (!/[a-z]/.test(t)) return (t.match(/[A-Z]/g) ?? []).length >= 3;
+  const w = t.split(/\s+/);
+  return w.length <= 12 && /^[A-Z]/.test(w[0]) && w.every((x) => /^[A-Z(]/.test(x) || SMALL.has(x));
+}
+
 type Comment = { code: string; level: string; text: string; kind: 'strand' | 'limit'; quote?: string };
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 const firstSentence = (s: string) => (s.match(/^.*?[.!?](\s|$)/)?.[0] ?? s).trim();
@@ -73,7 +86,7 @@ function openEditor(rows: Row[], built: ReturnType<typeof buildComments>) {
   const split = (c: Comment) => { const k = c.text.indexOf(':'); return { label: k > 0 ? c.text.slice(0, k) : c.code, text: (k > 0 ? c.text.slice(k + 1) : c.text).trim(), quote: c.quote }; };
   const ok = openAnnotatedEditor({
     rows: rows.map((row) => { const { block, extra } = row; return {
-      kind: block.block_type === 'heading' && block.text.length <= 120 ? 'heading' as const : block.block_type === 'table_text' ? 'table' as const : 'text' as const,
+      kind: isRealHeading(block) ? 'heading' as const : block.block_type === 'table_text' ? 'table' as const : 'text' as const,
       text: block.block_type === 'table_text' ? [block.text, ...(extra ?? [])].join('  ·  ') : block.text,
       comments: rowComments(row, built).map(split),
     }; }),
@@ -119,6 +132,7 @@ export function AnnotatedCopy({ mm, canToggle, teacher }: { mm: MM; canToggle?: 
       {needsPrep && <p className="w-note">These comments use the first sentence of each justification. Press Prepare annotated copy to shorten every comment to what was found and why the level is justified. It makes one extra call, only when you press it.</p>}
       {mm.error && <p role="alert" className="w-error">{mm.error}</p>}
       {err && <p className="w-note">{err}</p>}
+      {blocks && blocks.some((b) => b.block_type === 'heading' && !isRealHeading(b)) && <p className="w-note">Some tables in the PDF are read as separate lines, so table cells can appear in a different order from the original report.</p>}
       {!blocks && !err && <p className="w-note">Loading the report text…</p>}
       {blocks && built && (
         <div className="w-sheet ws-print">
@@ -128,7 +142,7 @@ export function AnnotatedCopy({ mm, canToggle, teacher }: { mm: MM; canToggle?: 
           {rows.map((row) => {
             const { key, block, extra } = row;
             const cm = rowComments(row, built);
-            const isHead = block.block_type === 'heading' && block.text.length <= 120;
+            const isHead = isRealHeading(block);
             const tab = block.block_type === 'table_text';
             return (
               <div className="w-arow" key={key}>
