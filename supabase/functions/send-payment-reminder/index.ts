@@ -2,7 +2,7 @@
 //
 // Admin only. Sends one warm "your review is waiting, please try your payment again" email to the student
 // of an unpaid order, from support@ibiareview.com (Resend). Lists the student's recent unpaid attempts.
-// Input: { order_id: uuid, force?: boolean }. The signed-in user must pass is_ia_admin().
+// Input: { order_id: uuid, force?: boolean, preview?: boolean }. With preview the email is built and returned, never sent. The signed-in user must pass is_ia_admin().
 // Safety: refuses paid orders, refuses a student who has since paid for the same plan, and refuses a second
 // reminder within 12 hours unless force is true. Records reminder_sent_at / reminder_count on the order.
 // Secrets: RESEND_API_KEY (required), SITE_URL (optional). The sender is always support@ibiareview.com.
@@ -37,9 +37,10 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return reply(400, { error: "Invalid JSON" }); }
   if (!isUuid(body.order_id)) return reply(400, { error: "order_id required" });
   const force = body.force === true;
+  const preview = body.preview === true;
 
   const apiKey = Deno.env.get("RESEND_API_KEY");
-  if (!apiKey) return reply(503, { error: "Email is not set up yet (RESEND_API_KEY is missing)." });
+  if (!apiKey && !preview) return reply(503, { error: "Email is not set up yet (RESEND_API_KEY is missing)." });
 
   const db = createClient(url, service, { auth: { persistSession: false } });
   const { data: order } = await db.from("ia_payment_orders")
@@ -54,7 +55,7 @@ Deno.serve(async (req) => {
 
   const meta = (order.metadata ?? {}) as Record<string, unknown>;
   const lastSent = typeof meta.reminder_sent_at === "string" ? Date.parse(meta.reminder_sent_at) : NaN;
-  if (!force && Number.isFinite(lastSent) && Date.now() - lastSent < COOLDOWN_HOURS * 3600 * 1000) {
+  if (!force && !preview && Number.isFinite(lastSent) && Date.now() - lastSent < COOLDOWN_HOURS * 3600 * 1000) {
     return reply(429, { error: `A reminder was already sent at ${new Date(lastSent).toISOString()}. Send again only if you are sure.`, already_sent_at: new Date(lastSent).toISOString() });
   }
 
@@ -78,13 +79,15 @@ Deno.serve(async (req) => {
 
   const site = (Deno.env.get("SITE_URL") ?? "https://ibiareview.com").replace(/\/+$/, "");
   const from = "IB IA Review <support@ibiareview.com>"; // fixed, so it does not depend on EMAIL_FROM
+  const subject = `Your ${planName} is waiting for you`;
+  const html = reminderHtml({ site, firstName, planName, creditsText, amount, log });
+  if (preview) return reply(200, { ok: true, preview: true, from, to, subject, html });
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from, to, reply_to: "support@ibiareview.com",
-      subject: `Your ${planName} is waiting for you`,
-      html: reminderHtml({ site, firstName, planName, creditsText, amount, log }),
+      subject, html,
     }),
   });
   if (!res.ok) { console.error("send-payment-reminder: provider returned", res.status); return reply(502, { error: "The email could not be sent. Please try again." }); }

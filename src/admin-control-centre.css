@@ -1066,3 +1066,13 @@
 .pay-reminder-btn svg { width: 18px; height: 18px; }
 .pay-reminder-confirm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: #FFF7E6; border: 1px solid #F3D9A0; }
 .pay-reminder-confirm span { margin-right: auto; font-size: .88rem; color: #3B2A0A; }
+
+.pay-reminder-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.pay-preview-back { position: fixed; inset: 0; z-index: 1200; background: rgba(15, 23, 42, .6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.pay-preview { width: min(680px, 100%); max-height: 94vh; display: flex; flex-direction: column; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+.pay-preview header { display: flex; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #E5E7EB; }
+.pay-preview header dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 6px 0 0; font-size: .82rem; color: #475467; }
+.pay-preview header dt { color: #98A2B3; }
+.pay-preview header dd { margin: 0; overflow-wrap: anywhere; }
+.pay-preview iframe { flex: 1; min-height: 520px; border: 0; background: #F4F1EA; }
+.pay-preview footer { padding: 10px 18px; border-top: 1px solid #E5E7EB; font-size: .8rem; color: #667085; }
