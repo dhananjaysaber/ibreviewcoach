@@ -367,3 +367,8 @@ button.admin-attention-item:hover span { text-decoration: underline; }
 .mod-report .ws, .mod-report .w-sheet, .mod-report .w-annhead { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .mod-report .w-sheet { overflow-wrap: anywhere; }
 .mod-report-tabs { overflow-x: auto; }
+
+/* On phones the bottom navigation (z-index 900) covered the save / publish bar; lift the bar above it. */
+@media (max-width: 720px) {
+  .mod-actionbar { bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 950; }
+}
