@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { allStrands, hasAnnotations, levelClass, type MarkMap, type ReportBlock } from '../lib/markMap';
+import { allStrands, asTableRows, hasAnnotations, levelClass, type MarkMap, type ReportBlock } from '../lib/markMap';
 import { MarkGate, type MM } from './WorkspaceParts';
 import { openAnnotatedEditor } from '../lib/annotatedEditor';
 import './workspace.css';
@@ -52,6 +52,19 @@ function Highlighted({ text, quotes }: { text: string; quotes: string[] }) {
 }
 
 
+/** A data table. Lines with words are header text; lines of numbers become table rows. */
+function TableBlock({ lines }: { lines: string[] }) {
+  const isNum = (t: string) => !/[A-Za-z]{4,}/.test(t) && /\d/.test(t);
+  const head = lines.filter((l) => !isNum(l)).join(' ');
+  const rows = lines.filter(isNum).map((l) => l.trim().split(/\s+/));
+  return (
+    <div className="w-tbl">
+      {head && <div className="w-tbl-h">{head}</div>}
+      <table><tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, k) => <td key={k}>{c}</td>)}</tr>)}</tbody></table>
+    </div>
+  );
+}
+
 type Row = { key: number; block: ReportBlock; extra?: string[]; indices: number[] };
 /** Comments for every block merged into one table row, so none are lost when consecutive table blocks are joined. */
 const rowComments = (row: Row, built: ReturnType<typeof buildComments>) => row.indices.flatMap((i) => built.at.get(i) ?? []);
@@ -78,7 +91,7 @@ export function AnnotatedCopy({ mm, canToggle, teacher }: { mm: MM; canToggle?: 
   useEffect(() => {
     if (!map || blocks) return;
     let live = true;
-    loadText().then((b) => { if (live) setBlocks(b); }).catch(() => { if (live) setErr('The report text is not available for this copy.'); });
+    loadText().then((b) => { if (live) setBlocks(asTableRows(b)); }).catch(() => { if (live) setErr('The report text is not available for this copy.'); });
     return () => { live = false; };
   }, [map, blocks, loadText]);
   const built = useMemo(() => (map && blocks ? buildComments(map, blocks, mode) : null), [map, blocks, mode]);
@@ -120,7 +133,7 @@ export function AnnotatedCopy({ mm, canToggle, teacher }: { mm: MM; canToggle?: 
             return (
               <div className="w-arow" key={key}>
                 <div className={'txt' + (tab ? ' tab' : '')}>
-                  {isHead ? <div className="hd">{block.text}</div> : <p>{tab ? [block.text, ...(extra ?? [])].join('  ·  ') : <Highlighted text={block.text} quotes={quotes} />}</p>}
+                  {isHead ? <div className="hd">{block.text}</div> : tab ? <TableBlock lines={[block.text, ...(extra ?? [])]} /> : <p><Highlighted text={block.text} quotes={quotes} /></p>}
                 </div>
                 <div>{cm.map((c, i) => <div key={i} className={'w-cm ' + levelClass(c.level)}><span className="tl">{mode === 'teacher' ? 'Assessor' : 'Fix'}</span><b>{c.text.split(':')[0]}:</b>{c.text.slice(c.text.indexOf(':') + 1)}</div>)}</div>
               </div>
